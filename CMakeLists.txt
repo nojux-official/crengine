@@ -251,6 +251,15 @@ configure_file(crengine/include/crsetup.h.cmake crsetup.h @ONLY)
 # }}}
 
 add_compile_definitions($<$<CONFIG:Debug>:_DEBUG=1> $<$<CONFIG:Debug>:DEBUG=1>)
+if(WIN32)
+    # KOReader drives crengine through top-down blitbuffers, but the default
+    # Win32 LVColorDrawBuf is a bottom-up GDI DIB (GetScanLine() flips rows and
+    # Rotate() swaps cw/ccw). QT_GL selects the plain top-down implementation
+    # used by every other KOReader platform; the GDI font/rendering paths it
+    # would disable are already dead here (USE_FREETYPE=1).
+    add_compile_definitions(QT_GL)
+endif()
+
 
 # sub-libraries {{{
 
