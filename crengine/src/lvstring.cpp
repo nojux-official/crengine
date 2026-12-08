@@ -3289,19 +3289,52 @@ lString32 ByteToUnicode( const lString8 & str, const lChar32 * table )
 
 #if !defined(__SYMBIAN32__) && defined(_WIN32)
 
+#include <string>
+#include <vector>
+
+// Win32 conversion APIs speak UTF-16 while lChar32 is 32-bit; bridge via
+// temporary UTF-16 buffers with proper surrogate handling.
+static std::wstring lvUtf32ToUtf16(const lString32 & s) {
+    std::wstring w;
+    for (int i = 0; i < (int)s.length(); ++i) {
+        lChar32 c = s[i];
+        if (c >= 0x10000 && c <= 0x10FFFF) {
+            c -= 0x10000;
+            w.push_back((wchar_t)(0xD800 + (c >> 10)));
+            w.push_back((wchar_t)(0xDC00 + (c & 0x3FF)));
+        } else {
+            w.push_back((wchar_t)c);
+        }
+    }
+    return w;
+}
+static lString32 lvUtf16ToUtf32(const wchar_t * w, int len) {
+    lString32 s;
+    for (int i = 0; i < len; ++i) {
+        lChar32 c = (lChar32)w[i];
+        if (c >= 0xD800 && c <= 0xDBFF && i + 1 < len && w[i + 1] >= 0xDC00 && w[i + 1] <= 0xDFFF) {
+            c = 0x10000 + ((c - 0xD800) << 10) + ((lChar32)w[i + 1] - 0xDC00);
+            ++i;
+        }
+        s += c;
+    }
+    return s;
+}
+
 lString8 UnicodeToLocal( const lString32 & str )
 {
    lString8 dst;
    if (str.empty())
       return dst;
+   std::wstring w = lvUtf32ToUtf16(str);
    CHAR def_char = '?';
    BOOL usedDefChar = FALSE;
    int len = WideCharToMultiByte(
       CP_ACP,
       WC_COMPOSITECHECK | WC_DISCARDNS
        | WC_SEPCHARS | WC_DEFAULTCHAR,
-      str.c_str(),
-      str.length(),
+      w.c_str(),
+      (int)w.size(),
       NULL,
       0,
       &def_char,
@@ -3314,8 +3347,8 @@ lString8 UnicodeToLocal( const lString32 & str )
          CP_ACP,
          WC_COMPOSITECHECK | WC_DISCARDNS
           | WC_SEPCHARS | WC_DEFAULTCHAR,
-         str.c_str(),
-         str.length(),
+         w.c_str(),
+         (int)w.size(),
          dst.modify(),
          len,
          &def_char,
@@ -3340,15 +3373,16 @@ lString32 LocalToUnicode( const lString8 & str )
       );
    if (len)
    {
-      dst.insert(0, len, ' ');
+      std::vector<wchar_t> w(len);
       MultiByteToWideChar(
          CP_ACP,
          0,
          str.c_str(),
          str.length(),
-         dst.modify(),
+         w.data(),
          len
          );
+      dst = lvUtf16ToUtf32(w.data(), len);
    }
    return dst;
 }

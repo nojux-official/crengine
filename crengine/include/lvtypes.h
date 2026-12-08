@@ -20,7 +20,9 @@
 #include <sys/time.h>
 #endif
 
-#ifdef _WIN32
+#if defined(_MSC_VER)
+// MSVC LLP64: long is 32-bit. Under MinGW use the POSIX-style int typedefs:
+// `long` here makes SerialBuf's operator<< overloads ambiguous for int args.
 typedef long lInt32;            ///< signed 32 bit int
 typedef unsigned long lUInt32;  ///< unsigned 32 bit int
 #else
@@ -37,7 +39,7 @@ typedef unsigned char lUInt8;       ///< unsigned 8 bit int
 typedef char32_t lChar32;           ///< 32 bit char
 typedef char lChar8;                ///< 8 bit char
 
-#if defined(_WIN32) && !defined(CYGWIN)
+#if defined(_MSC_VER)
 typedef __int64 lInt64;             ///< signed 64 bit int
 typedef unsigned __int64 lUInt64;   ///< unsigned 64 bit int
 #else
